@@ -29,7 +29,8 @@ const EXT_PROSA = new Set(['.md', '.mdx', '.txt', '.adoc', '.rst']);
 // Arquivos com texto de tela: entram na revisão do encerramento, mas não na varredura
 // mecânica, porque misturam texto com identificador.
 const EXT_COPIA = new Set(['.html', '.htm', '.ftl', '.hbs']);
-const IGNORAR = /(^|[\\/])(node_modules|dist|bin|obj|\.git|\.angular|coverage)[\\/]/;
+// Baseline: arquivo gerado por teste (nomes de campo e de coleção como estão no código).
+const IGNORAR = /(^|[\\/])(node_modules|dist|bin|obj|\.git|\.angular|coverage|Baseline)[\\/]/;
 // Arquivo marcado com outro idioma no nome (README.es.md, guia.en-US.md): a tradução não
 // passa pela revisão de português. Em espanhol, "usuario" e "repositorio" estão certos.
 const OUTRO_IDIOMA = /\.(?!pt\b)[a-z]{2}(-[A-Za-z]{2,4})?\.[a-z]+$/;
