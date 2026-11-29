@@ -328,10 +328,39 @@ function posEdicao(entrada) {
   }));
 }
 
+// Linha do comando que contém a posição (do começo da linha até a quebra seguinte).
+function linhaEm(comando, posicao) {
+  const inicio = comando.lastIndexOf('\n', posicao - 1) + 1;
+  const fim = comando.indexOf('\n', posicao);
+  return comando.slice(inicio, fim < 0 ? comando.length : fim);
+}
+
+const GIT_COMMIT = /\bgit\b[^\n]*\bcommit\b/;
+
+// O texto (heredoc ou here-string) é a mensagem do commit quando a linha que o abre ou a
+// que o fecha chama o `git commit` (`git commit -F - <<'EOF'`, `cat <<'EOF' | git commit -F -`,
+// `git commit -m "$(cat <<'EOF'`, `@'...'@ | git commit -F -`), ou quando ele vai para uma
+// variável que o `git commit` usa depois (`$msg = @'...'@` e `git commit -m $msg`). O heredoc
+// de um script Python no mesmo comando não é mensagem: um "nao" dentro do script não recusa
+// o commit (revisão de governança de 29/11/2026, item D3).
+function ehMensagemDoCommit(comando, inicio, fim) {
+  const abertura = linhaEm(comando, inicio);
+  const fechamento = linhaEm(comando, Math.max(inicio, fim - 1));
+  if (GIT_COMMIT.test(abertura) || GIT_COMMIT.test(fechamento)) return true;
+  const variavel = abertura.match(/^\s*(?:export\s+)?\$?([A-Za-z_]\w*)\s*=/);
+  if (!variavel) return false;
+  const uso = new RegExp(`\\$\\{?${variavel[1]}\\b`);
+  return comando.slice(fim).split(/\r?\n/).some((linha) => GIT_COMMIT.test(linha) && uso.test(linha));
+}
+
 function extrairMensagem(comando) {
   const partes = [];
-  for (const m of comando.matchAll(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\b/g)) partes.push(m[2]);
-  for (const m of comando.matchAll(/@(['"])\r?\n([\s\S]*?)\r?\n\1@/g)) partes.push(m[2]);
+  for (const m of comando.matchAll(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\b/g)) {
+    if (ehMensagemDoCommit(comando, m.index, m.index + m[0].length)) partes.push(m[2]);
+  }
+  for (const m of comando.matchAll(/@(['"])\r?\n([\s\S]*?)\r?\n\1@/g)) {
+    if (ehMensagemDoCommit(comando, m.index, m.index + m[0].length)) partes.push(m[2]);
+  }
   for (const m of comando.matchAll(/(?:^|\s)(?:-m|--message)(?:\s+|=)(["'])([\s\S]*?)\1/g)) partes.push(m[2]);
   const arquivo = comando.match(/(?:^|\s)(?:-F|--file)(?:\s+|=)(?!-\s)(["']?)([^\s"']+)\1/);
   if (arquivo && arquivo[2] !== '-') {
