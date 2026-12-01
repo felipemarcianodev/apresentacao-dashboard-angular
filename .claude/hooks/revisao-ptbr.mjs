@@ -29,7 +29,11 @@ const EXT_PROSA = new Set(['.md', '.mdx', '.txt', '.adoc', '.rst']);
 // Arquivos com texto de tela: entram na revisão do encerramento, mas não na varredura
 // mecânica, porque misturam texto com identificador.
 const EXT_COPIA = new Set(['.html', '.htm', '.ftl', '.hbs']);
-const IGNORAR = /(^|[\\/])(node_modules|dist|bin|obj|\.git|\.angular|coverage)[\\/]/;
+// Baseline: arquivo gerado por teste (nomes de campo e de coleção como estão no código).
+const IGNORAR = /(^|[\\/])(node_modules|dist|bin|obj|\.git|\.angular|coverage|Baseline)[\\/]/;
+// Arquivo marcado com outro idioma no nome (README.es.md, guia.en-US.md): a tradução não
+// passa pela revisão de português. Em espanhol, "usuario" e "repositorio" estão certos.
+const OUTRO_IDIOMA = /\.(?!pt\b)[a-z]{2}(-[A-Za-z]{2,4})?\.[a-z]+$/;
 
 // ---------------------------------------------------------------------------
 // Dicionário: grafia sem acento -> grafia correta. Só entra o que é inequívoco;
@@ -299,7 +303,7 @@ function textoEscrito(entrada) {
 
 function posEdicao(entrada) {
   const caminho = entrada.tool_input?.file_path;
-  if (!caminho || IGNORAR.test(caminho) || !ehTexto(caminho)) return;
+  if (!caminho || IGNORAR.test(caminho) || OUTRO_IDIOMA.test(caminho) || !ehTexto(caminho)) return;
   const relativo = relativoDaRaiz(caminho).replace(/\\/g, '/');
   if (relativo.startsWith('..')) return;
 
@@ -324,10 +328,39 @@ function posEdicao(entrada) {
   }));
 }
 
+// Linha do comando que contém a posição (do começo da linha até a quebra seguinte).
+function linhaEm(comando, posicao) {
+  const inicio = comando.lastIndexOf('\n', posicao - 1) + 1;
+  const fim = comando.indexOf('\n', posicao);
+  return comando.slice(inicio, fim < 0 ? comando.length : fim);
+}
+
+const GIT_COMMIT = /\bgit\b[^\n]*\bcommit\b/;
+
+// O texto (heredoc ou here-string) é a mensagem do commit quando a linha que o abre ou a
+// que o fecha chama o `git commit` (`git commit -F - <<'EOF'`, `cat <<'EOF' | git commit -F -`,
+// `git commit -m "$(cat <<'EOF'`, `@'...'@ | git commit -F -`), ou quando ele vai para uma
+// variável que o `git commit` usa depois (`$msg = @'...'@` e `git commit -m $msg`). O heredoc
+// de um script Python no mesmo comando não é mensagem: um "nao" dentro do script não recusa
+// o commit (revisão de governança de 29/11/2026, item D3).
+function ehMensagemDoCommit(comando, inicio, fim) {
+  const abertura = linhaEm(comando, inicio);
+  const fechamento = linhaEm(comando, Math.max(inicio, fim - 1));
+  if (GIT_COMMIT.test(abertura) || GIT_COMMIT.test(fechamento)) return true;
+  const variavel = abertura.match(/^\s*(?:export\s+)?\$?([A-Za-z_]\w*)\s*=/);
+  if (!variavel) return false;
+  const uso = new RegExp(`\\$\\{?${variavel[1]}\\b`);
+  return comando.slice(fim).split(/\r?\n/).some((linha) => GIT_COMMIT.test(linha) && uso.test(linha));
+}
+
 function extrairMensagem(comando) {
   const partes = [];
-  for (const m of comando.matchAll(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\b/g)) partes.push(m[2]);
-  for (const m of comando.matchAll(/@(['"])\r?\n([\s\S]*?)\r?\n\1@/g)) partes.push(m[2]);
+  for (const m of comando.matchAll(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)\n\s*\1\b/g)) {
+    if (ehMensagemDoCommit(comando, m.index, m.index + m[0].length)) partes.push(m[2]);
+  }
+  for (const m of comando.matchAll(/@(['"])\r?\n([\s\S]*?)\r?\n\1@/g)) {
+    if (ehMensagemDoCommit(comando, m.index, m.index + m[0].length)) partes.push(m[2]);
+  }
   for (const m of comando.matchAll(/(?:^|\s)(?:-m|--message)(?:\s+|=)(["'])([\s\S]*?)\1/g)) partes.push(m[2]);
   const arquivo = comando.match(/(?:^|\s)(?:-F|--file)(?:\s+|=)(?!-\s)(["']?)([^\s"']+)\1/);
   if (arquivo && arquivo[2] !== '-') {
@@ -338,12 +371,49 @@ function extrairMensagem(comando) {
   return partes.join('\n').replace(/^\s*[a-z]+(\([^)\n]*\))?!?:/gm, ' ');
 }
 
+// Arquivos de prosa que vão entrar no commit: os já preparados e os do `git add` do
+// mesmo comando (no PreToolUse o add ainda não rodou).
+function prosaDoCommit(comando) {
+  const arquivos = new Set();
+  try {
+    for (const l of git(['diff', '--cached', '--name-only']).split(/\r?\n/)) if (l) arquivos.add(l);
+  } catch { /* sem git: só a mensagem */ }
+  for (const m of comando.matchAll(/\bgit\s+add\s+([^\n;&|]+)/g)) {
+    for (const t of m[1].trim().split(/\s+/)) {
+      const caminho = t.replace(/^["']|["']$/g, '');
+      if (caminho && !caminho.startsWith('-')) arquivos.add(caminho.replace(/\\/g, '/'));
+    }
+  }
+  return [...arquivos].filter((a) => ehProsa(a) && !IGNORAR.test(a) && !OUTRO_IDIOMA.test(a) && existsSync(join(RAIZ, a)));
+}
+
 function commit(entrada) {
   const comando = String(entrada.tool_input?.command || '');
   if (!/\bgit\b[^\n]*\bcommit\b/.test(comando)) return;
   const mensagem = extrairMensagem(comando);
-  if (!mensagem.trim()) return;
-  const achados = verificar(mensagem);
+  const achados = mensagem.trim() ? verificar(mensagem) : [];
+  const noConteudo = [];
+  for (const relativo of prosaDoCommit(comando)) {
+    try {
+      const encontrados = verificar(linhasNovas(relativo));
+      if (encontrados.length) noConteudo.push(`  - ${relativo}: ${encontrados.join(', ')}`);
+    } catch { /* arquivo ilegível: a parada do fim do turno cobre */ }
+  }
+  if (noConteudo.length) {
+    process.stdout.write(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: 'PreToolUse',
+        permissionDecision: 'deny',
+        permissionDecisionReason:
+          'Revisão de texto pt-BR: o texto que vai entrar no commit tem palavra sem acento, cedilha ou til.\n' +
+          noConteudo.join('\n') +
+          (achados.length ? `\n  - mensagem do commit: ${achados.join(', ')}` : '') +
+          '\nCorrija os arquivos antes de commitar (skill revisar-texto-ptbr), para não precisar de um commit ' +
+          'de "ajuste de texto" depois. Falso positivo: .claude/hooks/revisao-ptbr.permitidas.txt.',
+      },
+    }));
+    return;
+  }
   if (achados.length === 0) return;
   process.stdout.write(JSON.stringify({
     hookSpecificOutput: {
