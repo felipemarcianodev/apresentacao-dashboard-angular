@@ -1,6 +1,6 @@
 # Mirante: API .NET 10. Build no SDK, execução no runtime do ASP.NET, sem root.
 # Imagens fixadas por digest; o Dependabot (ecossistema docker) abre PR quando sai um novo.
-FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine@sha256:52556c0fb9d0f609ae9aeab9efeeba96f4acc2f7038f7696f2235ccbdbb8e290 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e AS build
 WORKDIR /src
 # Restauração numa camada própria: só refaz quando muda um csproj ou versão de pacote.
 COPY backend/global.json backend/Directory.Build.props backend/Directory.Packages.props backend/Mirante.slnx ./
@@ -11,7 +11,7 @@ RUN dotnet restore src/Mirante.Api/Mirante.Api.csproj
 COPY backend/src/ src/
 RUN dotnet publish src/Mirante.Api/Mirante.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine@sha256:d39b72ad1534fa0faf52b488bffb0762df7ba269d120f0338713d4dda2a41bf5
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a
 LABEL app=mirante
 WORKDIR /app
 COPY --from=build /app .
