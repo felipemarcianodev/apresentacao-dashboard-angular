@@ -27,7 +27,7 @@ Internet -> nginx de borda (container planuz-nginx, repo planuz, TLS e HSTS)
 CLAUDE.md                      -> este arquivo (regras e mapa da infraestrutura)
 README.md                      -> runbook: rodar local, publicar, conferir, voltar versão, certificado
 Dockerfile.web                 -> build do frontend/ no node:24-alpine com npm run build:deploy (lê o VERSION da
-                                  raiz e grava o cartão do link por rota), entrega no nginx:1.30.7-alpine, ambos por
+                                  raiz e grava o cartão do link por rota), entrega no nginx:1.30.8-alpine, ambos por
                                   digest; healthcheck em /health
 Dockerfile.web.dockerignore    -> leva só o necessário do frontend (sem node_modules, dist, e2e, backend, .github,
                                   .vscode, markdown e .env)
@@ -59,7 +59,7 @@ setup-letsencrypt-mirante.sh   -> emissão inicial do certificado na VPS (volume
 
 ## Regras
 
-- **Imagens por digest** em Dockerfile, compose e script; o Dependabot propõe digests novos, sem saltos de versão maior (nginx, Node, Postgres, Redis e .NET à mão).
+- **Imagens por digest** em Dockerfile, compose e script; o Dependabot propõe digests novos, sem saltos de versão maior (nginx, Node, Postgres, Redis e .NET à mão). As imagens `dotnet/sdk` e `dotnet/aspnet` ficam na versão maior do `global.json` e do `TargetFramework` do backend: SDK 11 com o `global.json` em 10 não restaura ("A compatible .NET SDK was not found"), e foi isso que a #59 do Dependabot trouxe antes do bloqueio no `dependabot.yml`.
 - **Nada exposto além de 127.0.0.1:** o público entra só pela borda do Planuz. Postgres e Redis sem porta no host.
 - **Segredos:** só no variable group `mirante-producao` do Azure (secretos mapeados por `env:` no passo) e no `.env` do servidor. Nunca no repositório, que é público, nem no log.
 - **CSP em dois lugares, iguais:** `nginx/seguranca.conf` e o server block da borda (repo planuz). A cópia em `borda/` acompanha; a borda só acrescenta `upgrade-insecure-requests` (ela termina o TLS). O `frontend/scripts/ligacoes.test.mjs` compara a imagem com a cópia no `test:ci`.
