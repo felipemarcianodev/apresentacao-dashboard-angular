@@ -84,9 +84,11 @@ describe('Shell', () => {
   it('mostra a versão no rodapé da barra lateral, ligada à tag do GitHub', async () => {
     const { fixture, html } = montar();
     await fixture.whenStable();
-    const versao = html.querySelector<HTMLAnchorElement>('aside footer a[aria-label^="Versão"]')!;
+    const versao = html.querySelector<HTMLAnchorElement>('aside footer a[href*="/tree/"]')!;
     expect(versao.textContent!.trim()).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(versao.href).toContain(`/tree/${versao.textContent!.trim()}`);
+    // WCAG 2.5.3 (axe label-content-name-mismatch): o nome acessível começa pelo texto visível.
+    expect(versao.getAttribute('aria-label')!.startsWith(versao.textContent!.trim())).toBe(true);
   });
 
   it('no desktop, o menu recolhe a barra para os ícones e expande de volta', async () => {
