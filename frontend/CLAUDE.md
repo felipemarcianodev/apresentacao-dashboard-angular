@@ -224,6 +224,7 @@ Font Awesome Free (`@fortawesome/fontawesome-free`), empacotado no bundle (sem C
 - Toda tela trata os três estados: **carregando (skeleton), vazio e erro com "Tentar de novo"**. Nada de tela em branco. Dado servido da reserva mostra o aviso "Dado guardado".
 - Foco visível só no teclado (`:focus-visible`), contraste AA nos dois temas, alvo de toque mínimo de 40 px.
 - Números com `tabular-nums` e formatação pt-BR (`Intl.NumberFormat('pt-BR')`).
+- Link ou botão com texto visível e `aria-label`: o rótulo **começa pelo texto visível** (WCAG 2.5.3, "rótulo no nome"). Ex.: link "v1.3.1" com `aria-label="v1.3.1, versão publicada no GitHub (abre em nova aba)"`. Desde o axe-core 4.14 a regra `label-content-name-mismatch` deixou de ser experimental e reprova o E2E.
 - `prefers-reduced-motion` respeitado em toda animação.
 - Copy sem travessão como separador estilístico (usar vírgula, ponto, dois-pontos ou reescrever).
 
