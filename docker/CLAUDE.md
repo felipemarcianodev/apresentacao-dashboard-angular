@@ -53,8 +53,9 @@ setup-letsencrypt-mirante.sh   -> emissão inicial do certificado na VPS (volume
 .env                           -> gerado pelo pipeline na VPS (BIND_ADDR_INTERNAL e MIRANTE_DB_SENHA, permissão
                                   600); fora do git
 ../azure-pipelines.yml         -> release/*: front (audit, unitários, build), backend (build e testes com
-                                  Testcontainers), imagens web e api, E2E contra o site, envio das imagens por scp,
-                                  .env com a senha e subida da stack com --wait
+                                  Testcontainers), imagens web e api, E2E contra o site (Playwright e Chromium do
+                                  lockfile do front), envio das imagens por scp, .env com a senha e subida da stack
+                                  com --wait
 ```
 
 ## Regras
