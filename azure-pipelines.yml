@@ -92,9 +92,11 @@ steps:
       set -e
       # Só o site: o E2E responde o /api com as gravações (HAR), sem depender da API.
       docker run -d --name mirante-e2e -p 8092:80 mirante-web:latest
+      # De dentro de frontend/: o npx usa o Playwright do lockfile e instala o Chromium dessa
+      # versão; da raiz ele baixaria a última versão publicada, com outro navegador.
+      cd frontend
       npx playwright install --with-deps chromium
       for i in $(seq 1 20); do curl -fsS http://localhost:8092/health && break; sleep 1; done
-      cd frontend
       E2E_BASE_URL=http://localhost:8092 CI=1 npx playwright test
     displayName: "E2E contra o container (CSP e headers de produção)"
     condition: and(succeeded(), eq('${{ parameters.rodarE2e }}', 'true'))

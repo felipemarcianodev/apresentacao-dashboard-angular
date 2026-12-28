@@ -30,7 +30,7 @@ cd frontend && E2E_BASE_URL=http://localhost:8092 npx playwright test
 3. O pipeline:
    - testa o front e a API;
    - monta as imagens `mirante-web` e `mirante-api`;
-   - roda o E2E contra o site;
+   - roda o E2E contra o site, com o Playwright e o Chromium da versão do lockfile do front;
    - envia as imagens para a VPS e grava o `.env` com a senha do Postgres, que vem do variable group;
    - sobe a stack com `docker compose ... up -d --wait`.
 

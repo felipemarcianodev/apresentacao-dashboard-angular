@@ -15,3 +15,5 @@ Estado e contexto que antes ficavam na memória da IA (proibida desde 21/11/2026
 ## Produção
 
 - Conferência depois da release: pelo domínio e pela VPS em modo só leitura (`ssh planuz`).
+- v1.3.2 no ar e conferida em 11/12/2026 (commit `c005c1c`): rodapé com `v1.3.2`, `/ibge`, `/bcb` e `/ipea` com a API respondendo 200, sem tela de erro nem aviso de dado guardado e com o console limpo.
+- A v1.3.1 não chegou à produção (21/11/2026): o E2E do pipeline reprovou o link da versão na regra `label-content-name-mismatch`, que o axe-core 4.14 tirou do modo experimental. A v1.3.2 corrigiu isso (#78) e também as imagens do .NET, que o Dependabot tinha levado para a versão 11 (#80).
